@@ -1,0 +1,61 @@
+name: Scan job boards
+
+on:
+  schedule:
+    - cron: "7,37 * * * *" # every 30 minutes
+  workflow_dispatch:
+
+# Only one scan at a time, otherwise two runs could notify about the same offer.
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write # needed to push the `state` branch
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Seen-offers state lives on a dedicated `state` branch so `main` keeps a clean history.
+      - name: Restore state
+        run: |
+          mkdir -p data
+          git fetch origin state || true
+          git show origin/state:seen.json > data/seen.json 2>/dev/null || rm -f data/seen.json
+
+      - run: npm ci
+
+      - name: Scan and notify
+        run: npm start
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Save state
+        run: |
+          [ -f data/seen.json ] || exit 0
+          cp data/seen.json "$RUNNER_TEMP/seen.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git show-ref --verify --quiet refs/remotes/origin/state; then
+            git checkout -f -B state origin/state
+          else
+            git checkout --orphan state
+            git rm -rf --quiet .
+          fi
+          cp "$RUNNER_TEMP/seen.json" seen.json
+          git add seen.json
+          if git diff --cached --quiet; then
+            echo "State unchanged."
+          else
+            git commit -m "chore: update seen offers"
+            git push origin state
+          fi

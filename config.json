@@ -1,0 +1,13 @@
+{
+  "keywords": ["typescript", "javascript", "node", "react", "python"],
+  "excludeKeywords": ["senior", "lead", "principal", "staff", "manager"],
+  "remoteOnly": false,
+  "maxAgeDays": 7,
+  "maxNotificationsPerRun": 20,
+  "sources": {
+    "remoteok": true,
+    "weworkremotely": true,
+    "justjoinit": true,
+    "nofluffjobs": true
+  }
+}
