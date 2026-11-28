@@ -1,6 +1,6 @@
 # Job Radar
 
-[![CI](https://github.com/YOUR_USERNAME/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/job-radar/actions/workflows/ci.yml)
+[![CI](https://github.com/jurasd6/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/jurasd6/job-radar/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -21,7 +21,7 @@ A small, serverless job alert bot. It scans several job boards every 30 minutes,
 ## Quick start
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/job-radar.git
+git clone https://github.com/jurasd6/job-radar.git
 cd job-radar
 npm install
 
