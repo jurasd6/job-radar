@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseConfig } from "../src/config";
-import { buildEmbed, chunk } from "../src/discord";
+import { buildEmbed, chunk, isDiscordWebhookUrl } from "../src/discord";
 import { SeenStore } from "../src/store";
 import type { Job } from "../src/types";
 
@@ -32,6 +32,12 @@ describe("SeenStore", () => {
     expect(second.isNew).toBe(false);
     expect(second.has("a:1")).toBe(true);
     expect(second.has("a:2")).toBe(false);
+  });
+
+  it("does not treat inherited object properties as seen ids", async () => {
+    const store = await SeenStore.load(join(dir, "seen.json"));
+    expect(store.has("constructor")).toBe(false);
+    expect(store.has("__proto__")).toBe(false);
   });
 
   it("prunes entries older than the retention window", async () => {
@@ -92,6 +98,21 @@ describe("discord", () => {
     expect(embed.description.match(/`/g)).toHaveLength(12); // only the first 6 tags
     expect(embed.footer.text).toBe("via Remote OK");
     expect(embed.timestamp).toBe("2026-11-27T12:00:00.000Z");
+  });
+
+  it("only links to http(s) URLs", () => {
+    expect(buildEmbed({ ...job, url: "javascript:alert(1)" }).url).toBeUndefined();
+    expect(buildEmbed({ ...job, url: "not a url" }).url).toBeUndefined();
+    expect(buildEmbed({ ...job, url: "https://example.com/ok" }).url).toBe("https://example.com/ok");
+  });
+
+  it("only accepts genuine Discord webhook URLs", () => {
+    expect(isDiscordWebhookUrl("https://discord.com/api/webhooks/1/abc")).toBe(true);
+    expect(isDiscordWebhookUrl("http://discord.com/api/webhooks/1/abc")).toBe(false);
+    expect(isDiscordWebhookUrl("https://discord.com.evil.example/api/webhooks/1/abc")).toBe(false);
+    expect(isDiscordWebhookUrl("https://evil.example/api/webhooks/1/abc")).toBe(false);
+    expect(isDiscordWebhookUrl("https://discord.com/other")).toBe(false);
+    expect(isDiscordWebhookUrl("garbage")).toBe(false);
   });
 
   it("chunks lists into batches", () => {

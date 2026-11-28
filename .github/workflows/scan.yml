@@ -10,17 +10,21 @@ concurrency:
   group: scan
   cancel-in-progress: false
 
+# Read-only by default; the write token is only used in the final "Save state" step.
 permissions:
-  contents: write # needed to push the `state` branch
+  contents: write
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Do not leave the write token in .git/config while npm and our code run.
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -32,7 +36,8 @@ jobs:
           git fetch origin state || true
           git show origin/state:seen.json > data/seen.json 2>/dev/null || rm -f data/seen.json
 
-      - run: npm ci
+      # --ignore-scripts: dependency install scripts never run
+      - run: npm ci --ignore-scripts
 
       - name: Scan and notify
         run: npm start
@@ -40,11 +45,14 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Save state
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           [ -f data/seen.json ] || exit 0
           cp data/seen.json "$RUNNER_TEMP/seen.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
           if git show-ref --verify --quiet refs/remotes/origin/state; then
             git checkout -f -B state origin/state
           else

@@ -31,7 +31,7 @@ export class SeenStore {
   }
 
   has(id: string): boolean {
-    return id in this.seen;
+    return Object.hasOwn(this.seen, id);
   }
 
   add(id: string, now: Date = new Date()): void {

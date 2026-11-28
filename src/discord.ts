@@ -3,7 +3,7 @@ import type { Job } from "./types";
 
 export interface DiscordEmbed {
   title: string;
-  url: string;
+  url?: string;
   description: string;
   color: number;
   footer: { text: string };
@@ -37,7 +37,8 @@ export function buildEmbed(job: Job): DiscordEmbed {
   const published = job.publishedAt ? new Date(job.publishedAt) : undefined;
   return {
     title: truncate(job.title, 256),
-    url: job.url,
+    // Offer data comes from third parties: only ever link to http(s) URLs.
+    url: isHttpUrl(job.url) ? job.url : undefined,
     description: truncate(lines.join("\n"), 4096),
     color: SOURCE_COLORS[job.source],
     footer: { text: `via ${SOURCE_LABELS[job.source]}` },
@@ -45,17 +46,46 @@ export function buildEmbed(job: Job): DiscordEmbed {
   };
 }
 
+export function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** Refuses to POST anywhere except a real Discord webhook, so a typo in the secret can't leak data elsewhere. */
+export function isDiscordWebhookUrl(value: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(value);
+    return (
+      protocol === "https:" &&
+      ["discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"].includes(hostname) &&
+      pathname.startsWith("/api/webhooks/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Never let offer text (e.g. "@everyone" in a title) ping anybody. */
+const NO_MENTIONS = { parse: [] as string[] };
+
 export function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
 
-async function post(webhookUrl: string, body: unknown, attempt = 0): Promise<void> {
+async function post(webhookUrl: string, body: object, attempt = 0): Promise<void> {
+  if (!isDiscordWebhookUrl(webhookUrl)) {
+    throw new Error("DISCORD_WEBHOOK_URL is not a valid https://discord.com/api/webhooks/... URL");
+  }
   const res = await fetch(webhookUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, allowed_mentions: NO_MENTIONS }),
     signal: AbortSignal.timeout(15_000),
   });
   if (res.status === 429 && attempt < 3) {
